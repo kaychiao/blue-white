@@ -26,6 +26,14 @@
       <span class="longing-summary"><button class="longing-secret" id="longingSecret" type="button" aria-label="轻触，收下一点想念" title="轻触，收下一点想念"><svg class="longing-heart" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20S3 14.5 3 8.5C3 3.8 9 2.5 12 7c3-4.5 9-3.2 9 1.5C21 14.5 12 20 12 20Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5 12h3l2-4 3 8 2-4h4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button><span class="longing-reading"><span>想你指数</span><span class="longing-measure"><span class="longing-number" id="longingValue">80.0</span><span class="longing-percent">%</span></span></span></span>
       <span class="longing-note" id="longingNote" role="status">才刚开始，就已经想起你。</span>
+      <div class="heartbeat-strip" aria-label="模拟心跳动画，尚未连接 Apple Watch">
+        <svg class="heartbeat-wave" viewBox="0 0 320 36" fill="none" aria-hidden="true" focusable="false">
+          <defs><linearGradient id="heartbeatFade"><stop stop-color="white" stop-opacity="0"/><stop offset=".2" stop-color="white" stop-opacity=".45"/><stop offset="1" stop-color="white"/></linearGradient><mask id="heartbeatTrail"><rect width="320" height="36" fill="url(#heartbeatFade)"/></mask></defs>
+          <path id="heartbeatTrace" mask="url(#heartbeatTrail)" d="M0 22H90L98 20L105 22H128L133 25L138 8L144 29L150 22H172Q181 15 190 22H320" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle id="heartbeatTip" cx="319" cy="22" r="2" fill="currentColor"/>
+        </svg>
+        <div class="heartbeat-caption"><span>A little heartbeat, making its way to you.</span><span class="heartbeat-source">模拟心跳</span></div>
+      </div>
     </div>
     <div class="divider"></div>
     <div class="code-note"><em id="code">const littleWish = () =&gt; “今天顺顺利利”;</em><br>// 不用回复，收下这点小小的好运就好。</div>
@@ -100,6 +108,7 @@
 <script src="./assets/js/weather.js"></script>
 <script src="./assets/js/longing-model.js"></script>
 <script src="./assets/js/longing.js"></script>
+<script src="./assets/js/heartbeat.js"></script>
 <script src="./data/amap-config.js"></script>
 <script src="./assets/js/restaurants.js"></script>
 <script src="./data/holiday-config.js"></script>
