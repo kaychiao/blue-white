@@ -30,7 +30,7 @@ test('Generator repairs time-inappropriate output before accepting a complete ba
  let calls=0;const now=at('10:27');
  const batch=await generateValidatedCopy('当前上海时间10:27，是上午。','test-model','fake',async(url,options)=>{
   calls++;const b=notesFixture();if(calls<3){b.notes[0].title='夜幕开始降临，愿你有个平静夜晚。';b.notes[0].accent='平静夜晚'}
-  if(calls===2)assert.match(JSON.parse(options.body).contents.at(-1).parts[0].text,/Copy time mismatch/);
+  if(calls===2){const feedback=JSON.parse(options.body).contents.at(-1).parts[0].text;assert.match(feedback,/Copy time mismatch/);assert.match(feedback,/note 1.title/);assert.match(feedback,/当前上海时间10:27/);assert.match(feedback,/夜幕/);}
   return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(b)}]}}]});
  },{now,expectedCount:12,history:[]});
  assert.equal(calls,3);assert(batch.notes.every(n=>noteFitsTime(n,now)));
@@ -39,7 +39,7 @@ test('Server never returns morning inventory after noon, even if it is under 90 
  const RealDate=Date;let now=at('11:59').getTime();const latest=timed(at('11:50'));
  globalThis.Date=class extends RealDate{constructor(...args){super(...(args.length?args:[now]))}static now(){return now}};
  try{
-  const pool=new CopyPool({storage:{get:async k=>k==='latest'?latest:{date:'2026-11-30',count:24,at:at('11:50').getTime(),revision:3,slotKey:latest.slotKey}}},{});
+  const pool=new CopyPool({storage:{get:async k=>k==='latest'?latest:{date:'2026-11-30',count:24,at:at('11:50').getTime(),revision:4,slotKey:latest.slotKey}}},{});
   let result=await(await pool.fetch()).json();assert(result.batch);assert.equal(result.nextCheckAt,at('12:00').getTime());
   now=at('12:00').getTime();result=await(await pool.fetch()).json();assert.equal(result.batch,null);
  }finally{globalThis.Date=RealDate}

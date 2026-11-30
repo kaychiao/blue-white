@@ -3,7 +3,7 @@ import {calendar,timeContext,usableBatch} from '../lib/copy/context.mjs';
 import {recentHistory} from '../lib/copy/novelty.mjs';
 import {generationFailure} from '../lib/copy/generation.mjs';
 import style from '../lib/copy/style.mjs';
-const interval=90*60000,cooldown=10*60000,generationRevision=3;
+const interval=90*60000,cooldown=10*60000,generationRevision=4;
 export class CopyPool {
  constructor(state,env){this.state=state;this.env=env;this.inFlight=null;}
  async fetch(){
