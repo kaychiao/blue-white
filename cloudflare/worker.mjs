@@ -1,3 +1,5 @@
+import {hasFredContext} from '../lib/copy/fred-context.mjs';
+export {CopyPool} from './copy-pool.mjs';
 // Fixed Shanghai weather proxy. Credentials stay in Cloudflare Secrets.
 export default {
   async fetch(request, env, ctx) {
@@ -12,6 +14,15 @@ export default {
     const host=(env.QWEATHER_API_HOST||'').trim();
     const configured=Boolean(env.QWEATHER_API_KEY&&/^[a-z0-9.-]+\.qweatherapi\.com$/i.test(host));
     if(url.pathname==='/health')return reply({ok:true,service:'blue-white-weather',configured});
+    if(url.pathname==='/copy/health')return reply({configured:Boolean(env.COPY_POOL&&env.GEMINI_API_KEY&&hasFredContext(env)),storage:Boolean(env.COPY_POOL),key:Boolean(env.GEMINI_API_KEY),profile:hasFredContext(env)});
+    if(url.pathname==='/copy'){
+      if(!env.COPY_POOL||!env.GEMINI_API_KEY||!hasFredContext(env))return reply({error:'copy_not_configured'},503);
+      try{
+        const object=env.COPY_POOL.get(env.COPY_POOL.idFromName('fred-shared-copy-v1'));
+        const result=await object.fetch(new Request('https://copy.internal/pool'));
+        return new Response(result.body,{status:result.status,headers:{...headers,...(result.headers.get('Retry-After')?{'Retry-After':result.headers.get('Retry-After')}:{})}});
+      }catch{return reply({error:'copy_temporarily_unavailable'},503)}
+    }
     if(url.pathname!=='/weather')return reply({error:'not_found'},404);
     if(!configured)return reply({error:'weather_not_configured'},503);
     // A single location/cache key prevents callers turning this into a general API proxy.

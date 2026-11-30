@@ -13,6 +13,7 @@
     cancel();
     if(!document.hidden){refreshIfDue();schedule()}
   });
+  document.addEventListener('copychanged',()=>{lastChanged=Date.now();schedule()});
   // Manual changes also get a full 520 seconds to stay on screen.
   document.getElementById('shuffle').addEventListener('click',()=>{lastChanged=Date.now();schedule()});
   window.addEventListener('pageshow',event=>{if(event.persisted&&!document.hidden){refreshIfDue();schedule()}});

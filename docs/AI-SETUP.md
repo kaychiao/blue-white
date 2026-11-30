@@ -1,35 +1,123 @@
-# Gemini 每日文案
+# AI短笺：按需生成与去重
 
-## 配置
+## 现在怎样生成
 
-在仓库 Settings → Secrets and variables → Actions → Secrets 配置三个 Repository Secrets：
+网页仍每 **520秒**换一封完整短笺。Cloudflare Worker的 `/copy` 在有人打开或浏览网页时检查库存；同一批生成满 **90分钟**后，才为下次阅读补充 **12封**。所有访问者共享库存，首次请求并发到来时只生成一次。页面隐藏时不轮询，没有定时生成任务；已开始的请求可以继续完成。
 
-- `GEMINI_API_KEY`：Google AI Studio API key。
-- `FRED_PROFILE`：背景 JSON 对象。可包含 recipient、background 数组、sender、boundaries 数组。正文不放入仓库。
-- `FRED_RECENT`：近况 JSON 对象，格式为 `{"events":[{"date":"YYYY-MM-DD","expires":"YYYY-MM-DD","fact":"近况"}]}`。无新近况时填 `{"events":[]}`。
+浏览器先用已有库存，补充不会打断正在阅读的短笺。12封约可读104分钟，90分钟的提前补充留出时间。快速手动换句可能提前用完；这时保留当前文字，按钮显示“等下一封新的短笺”，不会循环旧文。
 
-可选 Repository Variable：`GEMINI_MODEL`，填写账户可用的文本模型 ID。不配置时脚本查询可用模型，优先选择 gemini-2.5-flash，其次选择支持 generateContent 的 Flash 文本模型。账户配额、可用模型和结算状态由 Google 管理。
+GitHub Pages继续托管网页。Actions在实时Worker配置就绪后不再每天调用Gemini，只打包页面与天气快照；实时生成由Worker负责。因此，**仅配置GitHub Secrets还不足以启用实时生成**。
 
-## 更新与运行
+## Cloudflare配置
 
-更新 `FRED_RECENT` 后，Actions → Deploy Static Site to GitHub Pages → Run workflow，即可生成并部署。Secrets 变更本身不会触发运行。也会在推送和北京时间约每天 07:17 自动运行（GitHub 定时任务可能延迟）。
+在现有 `blue-white-weather` Worker的 Settings → Variables and Secrets 中，只需配置两个Secret：
 
-近况的 date 是实际发生日期，不能填写录入配置的日期；无法确认日期时不要臆造，可暂不添加该事件。fact 建议写“吃了手抛饭”这样的事实，不写“昨晚吃了手抛饭”。expires 是可引用的有效截止日，上海时区，包含截止日；过期事件不发送给模型。`content/style.md` 用于调整表达偏好。AI 每批生成 12 套完整短笺，不拆句混合。
+| 名称 | 内容 |
+| --- | --- |
+| `GEMINI_API_KEY` | Google AI Studio API key |
+| `FRED_CONTEXT` | 合并的Fred资料JSON，包含 `profile`、`recent`、`preferences` 三个对象 |
 
-每次先生成一批，再交给 AI 逐条编辑审校，最多两次请求（每次90秒超时）。初稿不符合规则时携带具体反馈，终稿仍须通过校验。HTTP 错误与超时不重试。默认选模型时另有一次模型列表请求。仍未通过校验时回退有效历史批次，再回退 `data/daily-copy.js` 人工素材。
+结构如下，原来三份变量的JSON对象直接放进对应字段，不需要额外转义或套一层引号：
 
-## 数据与输出
+```json
+{
+  "profile": {"recipient":"Fred"},
+  "recent": {"events":[],"plans":[]},
+  "preferences": {
+    "outingPreferences": [],
+    "foodPreferences": [],
+    "currentContext": []
+  }
+}
+```
 
-背景、近况和 API key 从 Actions Secrets 注入进程，不写入源码、站点文件或日志。背景、有效近况和写作偏好会发送给 Google；生成后的短笺会展示在公开网页上。
+Cloudflare单个变量（包括Secret）上限5 KB，完整本地档案可能超过限制。上传前执行：
 
-生成文件 `data/generated-copy.js` 在构建时生成，上传 Pages，不回写 Git 仓库。上一批成功内容通过 Actions Cache 保存；缓存可能被清理。缓存只保存生成后的短笺，不包含输入背景或密钥。网页也会检查 validUntil，过期批次不再展示。
+```sh
+node scripts/export-fred-context.mjs
+```
 
-`data/daily-copy.js` 是原有公开的人工素材；历史提交中的旧资料不会因启用 Secrets 消失。
+将生成的 **`content/fred-context.cloudflare.json`** 全文填入 `FRED_CONTEXT`，类型选 **Secret**。导出使用UTF-8字节数检查，超过4800字节就停止，留出余量；只去掉维护说明、未用于生成的历史备注和重复写作规则，人物事实、称呼、当前近况与偏好均保留。完整原档案不变，新文件同样被Git忽略、权限仅本人读写。官方限制见[Cloudflare Limits](https://developers.cloudflare.com/workers/platform/limits/#environment-variables)。
 
-本地可通过环境变量配置相同三项后执行 `node scripts/generate-copy.mjs`。不要将密钥写入源码或聊天。未配置密钥时自动使用备用内容。
+本地已创建 `content/fred-context.json`，偏好部分已从已有私密文件合并。由于GitHub已保存的Secret不能反向读取，旧 `FRED_PROFILE`、`FRED_RECENT` 若含有其他资料，请将它们的原始JSON对象分别填入 `profile`、`recent`。这个合并文件被Git忽略，不随站点发布。
 
-网页每 520 秒（8 分 40 秒）从有效 AI 批次切换一套，手动换句会重新计时。切回标签页时未到期保持原文；这不会每 520 秒调用一次 AI。AI 在构建时生成，不在浏览器暴露密钥。
+**兼容迁移**：没有 `FRED_CONTEXT` 时继续读取旧三项；有合并配置时只读合并配置，省略的 recent/preferences 使用空值，不从旧变量混入过期资料。合并JSON有误时直接判为配置错误，不偷偷切回旧资料。新版Worker部署且验证成功后，旧 `FRED_PROFILE`、`FRED_RECENT`、`FRED_PREFERENCES` 都可以删除。GitHub Actions同样支持 `FRED_CONTEXT` Secret。
 
-时间校验：过往事件只写“那次”“之前”或省略时间，不使用“昨天、昨晚、前两天、上周”等相对时间或臆造具体日期。模板规则变更后旧版本 AI 缓存不再复用；生成失败仍回退人工素材，不将备用内容称为 AI 生成。
+可选Text变量：`GEMINI_MODEL`（默认 `gemini-2.5-flash`）、`AI_ACTIVITY_SEARCH=false`（关闭活动检索）。模型、Gemini API与Google Search的可用性、额度和计费取决于Google账户，参见[官方检索说明](https://ai.google.dev/gemini-api/docs/google-search)。
 
-标题结构（第3版）：AI 输出完整 title，accent 必须是标题第二分句中的原文片段；前端只高亮，不拼接额外词语。标题保留两行与完整标点。所有字段均为直接给读者看的内容，禁止输出写作意图、分析说明或未提供的职业能力评价。旧版碎片标题批次不会继续展示。
+还需要一个**Durable Object绑定**：`COPY_POOL` → `CopyPool` 类，使用SQLite存储。它不是普通Text变量。仓库的 `cloudflare/wrangler.jsonc` 已声明绑定和迁移，运行Wrangler部署会创建它。部署方法见[Worker说明](../cloudflare/README.md)。所有生成后的历史记录留在这个对象中，密钥和原始背景不写入历史。
+
+部署后访问：
+
+- `/copy/health`：只检查配置存在与否，不调用AI；`configured:true` 不代表Google鉴权已通过。
+- `/copy`：实际取得/生成短笺，首次请求可能耗时，后续90分钟内复用同一批。
+
+前端公开地址在 `data/copy-config.js`，不含密钥。跨域白名单与天气接口相同。公开接口不接受自定义提示词、强制生成参数或外部地址；失败后10分钟内不再次调用模型，每个上海日期最多16次生成尝试。CORS不是用户鉴权，外部请求仍可能消耗共享额度。
+
+## 去重的范围
+
+- **生成端近7天**：保存所有成功批次，检查标题、正文、落款、短句和随想。忽略大小写、标点与空格后的原句重复会被拒绝；字符二元组相似度也会拦截只改几个词的标题或正文。同批也做同样检查。
+- **两次模型请求**：先生成，再逐条审校。初稿发现重复会附上反馈；终稿仍重复则不接受，不无限重试。HTTP失败不重试。
+- **浏览器近7天**：记录已读句子，整批依次取未读内容；刷新后保留，同源标签页读取同一份记录。不会用完一轮就清空记录。
+- **失效或接口故障**：保留正在看的短笺，不主动重放旧文。历史批次只在生成当天上海日期有效，跨天不再选用。
+
+这不是“所有意思永远不重复”的保证：相似度规则无法识别全部语义近似，7天以后允许再次使用较早的表达；清除浏览器数据、不同设备或禁止持久存储时，也没有共同的个人已读记录。存储被禁用时仍保留本次页面会话的已读记录。
+
+模型提示只携带近期60封全文及更早标题，降低上下文开销；实际服务端校验仍覆盖近7天全部记录。无法通过去重时宁可暂不换句。
+
+## 综合生成依据
+
+- 上海当地日期、星期、工作日或周末。周末按周六/日判断，暂未识别法定调休。
+- 上海天气：只接受90分钟以内的观测，参考体感温度、风和未来6小时降水概率。天气不适合时优先室内或休息；文案只写条件式建议，不把生成时观测写成全天实况。网页天气组件仍独立刷新。
+- 当天出门计划与个人偏好：未定时不假定出门；在家休息时不劝出门。拍照和散步建议应轻松、少安排地点、能随时歇脚。
+- 当天仍有效的上海活动：用现有Gemini key调用Google Search，优先官方来源；日期覆盖当天且活动名称有搜索引用支持才接受。检索只发送城市和日期，不发送私人背景。活动和来源可在短笺下方展开，开放时间与预约以主办方为准。单日结果复用，天气变化仍重新筛选；没有可靠结果就不编活动。
+- 元旦、情人节、520、平安夜、圣诞节、岁末；农历春节、元宵、七夕和中秋。闰月不误认成节日。不凭空加入流星雨、月食或特殊天象。
+- 月相：按平均朔望月估算渐盈、渐亏、新月附近和接近满月，可能与精确天文时刻相差约1至2天。只作浪漫的写作依据，不宣称准确满月时刻，也不保证上海可见。参考基准：[NASA新月表](https://eclipse.gsfc.nasa.gov/phase/phases1901.html)、[USNO历书补充](https://aa.usno.navy.mil/downloads/c15_usb_online.pdf)。
+- 季节：只用作氛围，不把“秋季”推断成当天一定落叶或降温。
+
+一封短笺只选一个小线索，不堆砌所有依据；没有特殊事件时，普通的想念也可以是主题。
+
+## Fred的生日：每年12月12日
+
+| 日期 | 写法 |
+| --- | --- |
+| 12月9–11日 | 轻轻期待，最多4封涉及生日，不提前说“今天生日” |
+| **12月12日** | 生日为主，至少8封生日短笺；不猜年龄、不虚构礼物或已约好的庆祝 |
+| 12月13–15日 | 保留对新一岁的祝愿，最多3封提生日，不继续称当天为生日 |
+| 其他日期 | 日常文案，不做漫长倒计时 |
+
+生日优先于普通周末主题，前后几天的短笺眉题也会变化。生日当天保留节日图形，但优先展示AI短笺，固定节日模板不再覆盖AI内容。生日公开配置在 `data/holiday-config.js`，生成判断在 `lib/copy/romantic-context.mjs`；修改日期时需要同时调整两处。
+
+## 私密资料格式
+
+`FRED_CONTEXT.recent`（原 `FRED_RECENT`）：事件日期为实际发生日，expires是最后可引用日期；过去的事只写“那次”“之前”，不擅自改成昨晚或昨天。
+
+```json
+{
+  "events": [{"date":"2026-11-30","expires":"2026-12-07","fact":"实际发生的近况"}],
+  "plans": [{"date":"2026-12-05","mode":"undecided","note":"还没确定周末安排"}]
+}
+```
+
+plans可省略，每天最多一条，mode支持 `undecided`、`outdoor`、`indoor`、`rest`。不从过去的出游经历推断今天要出去。
+
+`FRED_CONTEXT.preferences`（原 `FRED_PREFERENCES`）：
+
+```json
+{
+  "outingPreferences": ["喜欢轻松短程的散步，可以随时歇脚"],
+  "foodPreferences": ["按实际填写喜欢的餐食和餐厅"],
+  "currentContext": [{"date":"2026-11-30","expires":"2026-12-14","fact":"近期可能较忙，但依然想念；不承诺具体见面时间"}]
+}
+```
+
+本地合并资料保存在被Git忽略的 `content/fred-context.json`；旧 `content/preferences.json` 仍为旧配置的兼容备用文件。短期陪伴近况到期后不再发送给模型；不把“可能忙”改成确定失约，不把想陪他吃饭写成已约好。不把近况、生日或任何背景推断为关系已经确定。
+
+## 本地与维护
+
+- `content/style.md` 调整写作风格，之后运行 `node scripts/sync-copy-style.mjs` 同步Worker使用的模块。
+- `node scripts/generate-copy.mjs` 可使用本地环境变量生成一次，保留 `.cache/copy-history.json` 中的7天历史；环境变量优先；没有新旧资料环境变量时读取本地合并文件，仍兼容旧偏好文件。
+- `COPY_RUNTIME_ENABLED=true` 时构建脚本不会调用Gemini。Actions使用 `auto`，先检查固定Worker的 `/copy/health`；配置就绪后停用每日生成，未就绪时保留原有每日/手动生成作为过渡，避免提前停掉现有AI内容。健康检查失败时也可能触发这份过渡逻辑。
+- 本地、Actions和Worker历史相互独立。线上按需生成以Worker持久历史为准，浏览器另有已读检查。
+- 人工备用库在 `data/daily-copy.js`，周末与工作日不同；不将备用文案称为AI生成。
+- 原始资料、密钥、`content/`、`lib/`、`cloudflare/` 不随静态网页发布；生成后的短笺和活动线索会公开展示。

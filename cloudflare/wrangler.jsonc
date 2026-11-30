@@ -4,6 +4,8 @@
   "compatibility_date": "2026-11-25",
   "workers_dev": true,
   "keep_vars": true,
+  "durable_objects": {"bindings": [{"name":"COPY_POOL","class_name":"CopyPool"}]},
+  "migrations": [{"tag":"v1-copy-pool","new_sqlite_classes":["CopyPool"]}],
   "observability": { "enabled": false },
   "vars": {
     "ALLOWED_ORIGINS": "https://kaychiao.github.io,http://localhost:8000,http://127.0.0.1:8000"

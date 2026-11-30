@@ -1,24 +1,43 @@
-const pick=a=>a[Math.floor(Math.random()*a.length)];
-const key='bw-combo-v5';let last=localStorage.getItem(key)||'';
+let copyStorage;try{copyStorage=localStorage}catch{}
+const copyDeck=window.CopyDeck.createDeck(copyStorage);
+function showNote(note,batch){
+ const title=document.getElementById('title'),parts=window.copyTitleParts(note);
+ if(!parts)return false;
+ title.replaceChildren();
+ const first=document.createElement('span'),second=document.createElement('span'),accent=document.createElement('span');
+ first.className=second.className='title-line';accent.className='accent';first.textContent=parts.first;accent.textContent=parts.accent;
+ second.append(document.createTextNode(parts.before),accent,document.createTextNode(parts.after));title.append(first,second);
+ title.classList.toggle('compact',Math.max(parts.first.length,parts.before.length+parts.accent.length+parts.after.length)>11);
+ for(const [id,field]of [['poem','body'],['personal','personal'],['code','code'],['thought','thought']])document.getElementById(id).textContent=note[field];
+ window.renderOutings?.(batch);
+ const birthdayLabels={anticipation:'A WISH BEFORE YOUR DAY',birthday:'HAPPY BIRTHDAY, FRED',afterglow:'A LITTLE BIRTHDAY GLOW'};
+ document.getElementById('edition').textContent=birthdayLabels[batch?.romance?.birthday]||(window.Holiday?.active.id!=='daily'&&window.Holiday?.active.label?'FOR FRED · '+window.Holiday.active.label:'A NOTE IN THE BLUE');
+ window.currentLetter=true;
+ try{copyStorage?.setItem('bw-last-letter-v1',JSON.stringify({date:window.CopyContext.calendar().date,note,batch:batch?{...batch,notes:undefined}:null}))}catch{}
+ window.copyExhausted=false;document.getElementById('shuffle').textContent='换一段心情 ↗';requestAnimationFrame(fitTitle);return true;
+}
 function makeCopy(){
- if(window.Holiday && window.Holiday.active.id!=='daily'){window.Holiday.applyCopy();return;}
- const dateKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const batch=window.aiCopy;
- if(batch?.policyVersion===3 && batch.validUntil>=dateKey && batch.notes?.length && batch.notes.every(n=>window.copyTitleParts(n))){
-   let history=[];try{history=JSON.parse(localStorage.getItem('bw-ai-history-v3')||'[]')}catch{}
-   const candidates=batch.notes.filter(n=>!history.includes(n.title));
-   const note=pick(candidates.length?candidates:batch.notes);
-   const signature=note.title;
-   try{localStorage.setItem('bw-ai-history-v3',JSON.stringify([...history,signature].slice(-6)))}catch{}
-   const title=document.getElementById('title');title.replaceChildren();
-   const first=document.createElement('span'),second=document.createElement('span'),accent=document.createElement('span');
-   const parts=window.copyTitleParts(note);
-   first.className=second.className='title-line';accent.className='accent';first.textContent=parts.first;accent.textContent=parts.accent;second.append(document.createTextNode(parts.before),accent,document.createTextNode(parts.after));title.append(first,second);
-   title.classList.toggle('compact',Math.max(parts.first.length,parts.before.length+parts.accent.length+parts.after.length)>11);
-   for(const [id,field] of [['poem','body'],['personal','personal'],['code','code'],['thought','thought']])document.getElementById(id).textContent=note[field];
-   requestAnimationFrame(fitTitle);return;
+ const batches=window.CopySupply?.batches()||[window.aiCopy];let hasAI=false;
+ for(const batch of batches){
+  if(!window.CopyContext.usableBatch(batch)||!batch.notes?.every(n=>window.copyTitleParts(n)))continue;
+  hasAI=true;
+  const note=copyDeck.choose(batch.notes);if(note&&showNote(note,batch))return;
  }
- let row,pair,personal,code,thought,signature;do{row=pick(dailyCopy.titleLines);pair=pick(dailyCopy.bodyPairs);personal=pick(dailyCopy.personal);code=pick(dailyCopy.codeBits);thought=pick(dailyCopy.thoughts);signature=[row.join('|'),pair.join(''),personal,code,thought].join('¦')}while(signature===last);last=signature;localStorage.setItem(key,last);const [a,b,c]=row;document.getElementById('title').innerHTML=`<span class="title-line">${a}</span><span class="title-line">${b}<span class="accent">${c}</span>。</span>`;document.getElementById('title').classList.toggle('compact',Math.max(a.length,b.length+c.length)>10);requestAnimationFrame(fitTitle);document.getElementById('poem').textContent=pair.join('');document.getElementById('personal').textContent=personal;document.getElementById('code').textContent=code;document.getElementById('thought').textContent=thought;}
+ // Holiday fallback also uses the read ledger, instead of cycling three fixed paragraphs.
+ if(!hasAI&&window.Holiday?.active.id&&window.Holiday.active.id!=='daily'){
+  const note=window.Holiday.fallbackNote?.();
+  const fresh=note&&copyDeck.choose([note]);if(fresh&&showNote(fresh,null))return;
+ }else if(!hasAI){
+  const source=window.CopyContext.calendar().dayType==='weekend'?dailyCopy.weekend:dailyCopy;
+  const notes=source.titleLines.map((row,i)=>({title:row[0]+row[1]+row[2]+'。',accent:row[2],body:source.bodyPairs[i%source.bodyPairs.length].join(''),personal:source.personal[i%source.personal.length],code:source.codeBits[i%source.codeBits.length],thought:source.thoughts[i%source.thoughts.length]})).filter(n=>window.copyTitleParts(n));
+  const note=copyDeck.choose(notes);if(note&&showNote(note,null))return;
+ }
+ // Supply failed or all notes were read: keep the current letter, never reset the deck.
+ if(!window.currentLetter){try{const last=JSON.parse(copyStorage?.getItem('bw-last-letter-v1')||'null');if(last?.date===window.CopyContext.calendar().date&&window.copyTitleParts(last.note))showNote(last.note,last.batch)}catch{}}
+ window.copyExhausted=true;
+ document.getElementById('shuffle').textContent='等下一封新的短笺 ↗';
+ window.CopySupply?.request();
+}
 function fitTitle(){
  const title=document.getElementById('title');
  title.style.fontSize='';

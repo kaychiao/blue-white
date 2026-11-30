@@ -2,10 +2,12 @@
 .env
 .env.*
 _site/
-content/profile.json
-content/recent.json
 
 # Local Cloudflare credentials and generated tooling files
 .dev.vars
 .dev.vars.*
 .wrangler/
+
+# Private context and JSON backups stay local; content/style.md may be tracked.
+/content/*.json
+/content/*.json.*

@@ -20,6 +20,10 @@
   return {id:'daily'};
  }
  let active={id:'daily'},variant=0;
+ function fallbackNote(){
+  const t=templates[active.id];if(!t)return null;
+  return {title:t.lines.join('')+'。',accent:t.lines[2],body:t.body,personal:t.sign,code:t.code,thought:t.thought};
+ }
  function applyCopy(){
   if(active.id==='daily')return;
   const t=templates[active.id];if(!t)return;
@@ -37,6 +41,6 @@
   document.dispatchEvent(new CustomEvent('holidaychange',{detail:{...active,scene:templates[active.id]?.scene,changed}}));
   return active;
  }
- window.Holiday={detect,applyCopy,update,get active(){return active},templates};
- update();makeCopy();setInterval(()=>{if(!document.hidden){const previous=active.id;update();if(previous!==active.id)makeCopy()}},60000);
+ window.Holiday={detect,applyCopy,fallbackNote,update,get active(){return active},templates};
+ update();if(active.id!=='daily')makeCopy();setInterval(()=>{if(!document.hidden){const previous=active.id;update();if(previous!==active.id)makeCopy()}},60000);
 })();
