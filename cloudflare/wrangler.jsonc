@@ -1,8 +1,9 @@
 {
   "name": "blue-white-weather",
   "main": "worker.mjs",
-  "compatibility_date": "2026-11-25",
+  "compatibility_date": "2026-11-27",
   "workers_dev": true,
+  "preview_urls": false,
   "keep_vars": true,
   "durable_objects": {"bindings": [{"name":"COPY_POOL","class_name":"CopyPool"}]},
   "migrations": [{"tag":"v1-copy-pool","new_sqlite_classes":["CopyPool"]}],
