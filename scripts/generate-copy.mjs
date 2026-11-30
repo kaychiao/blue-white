@@ -27,7 +27,7 @@ async function main(){
    if(!env.FRED_CONTEXT&&!['FRED_PROFILE','FRED_RECENT','FRED_PREFERENCES'].some(name=>env[name]))try{env.FRED_CONTEXT=await readFile(resolve(root,'content/fred-context.json'),'utf8')}catch(error){if(error.code!=='ENOENT')throw error}
    if(!env.FRED_CONTEXT&&!env.FRED_PREFERENCES)try{env.FRED_PREFERENCES=await readFile(resolve(root,'content/preferences.json'),'utf8')}catch(error){if(error.code!=='ENOENT')throw error}
    batch=await createBatch({env,style:await readFile(resolve(root,'content/style.md'),'utf8'),weatherData,history});
-   if(calendar().date!==batch.generatedFor)throw Error('Shanghai date changed during generation');
+   if(!usableBatch(batch))throw Error('Shanghai time slot changed during generation');
    await save(historyFile,[...history,{generatedAt:batch.generatedAt,notes:batch.notes}]);
    await save(cache,batch);console.log(`Generated ${batch.notes.length} fresh ${batch.dayType} Gemini notes.`);
   }catch{console.warn('::warning::AI generation or novelty check failed; no repeated batch accepted.')}

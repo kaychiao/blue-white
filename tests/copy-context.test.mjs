@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {calendar,usableBatch,weatherContext,outingPlan,eligibleActivities,preferenceContext,contextInstructions,discoverActivities} from '../scripts/copy-context.mjs';
+import {calendar,timeContext,usableBatch,weatherContext,outingPlan,eligibleActivities,preferenceContext,contextInstructions,discoverActivities} from '../scripts/copy-context.mjs';
 const now=Date.parse('2026-12-05T02:00:00Z');
 const weather=()=>({source:'qweather',current:{time:now/1000,temperature_2m:19,apparent_temperature:18,relative_humidity_2m:50,weather_code:-1,condition_text:'晴',wind_speed_10m:10},hourly:{time:[now/1000+3600,now/1000+7200],precipitation_probability:[10,20]}});
 test('Shanghai Friday/Saturday and Sunday/Monday boundaries reject a stale daily AI batch',()=>{
@@ -10,7 +10,7 @@ test('Shanghai Friday/Saturday and Sunday/Monday boundaries reject a stale daily
  const saturday=calendar(new Date('2026-12-04T16:00:00Z'));assert.equal(saturday.dayType,'weekend');assert.equal(saturday.date,'2026-12-05');
  assert.equal(calendar(new Date('2026-12-06T15:59:59Z')).dayType,'weekend');
  assert.equal(calendar(new Date('2026-12-06T16:00:00Z')).dayType,'weekday');
- const batch={policyVersion:5,generatedFor:saturday.date,validUntil:saturday.date,dayType:'weekend'};
+ const batch={policyVersion:6,slotKey:timeContext(new Date(now)).slotKey,expiresAt:new Date(timeContext(new Date(now)).endAt).toISOString(),generatedFor:saturday.date,validUntil:saturday.date,dayType:'weekend'};
  assert(usableBatch(batch,new Date(now)));
  assert(!usableBatch({...batch,policyVersion:3},new Date(now)));
  assert(!usableBatch({...batch,dayType:'weekday'},new Date(now)));

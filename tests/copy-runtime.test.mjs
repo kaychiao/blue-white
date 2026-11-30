@@ -1,3 +1,4 @@
+import {timeContext} from '../lib/copy/context.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -51,7 +52,7 @@ test('Generation gives birthday priority and keeps private preferences out of pu
   calls++;const prompt=JSON.parse(options.body).contents[0].parts[0].text;assert.match(prompt,/今天是Fred生日/);assert.match(prompt,/生日主题优先/);assert.match(prompt,/梧桐区/);assert.match(prompt,/不许猜测/);
   return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(notesFixture())}]}}]});
  }});
- assert.equal(calls,2);assert.equal(batch.romance.birthday,'birthday');assert.equal(batch.policyVersion,5);assert(!JSON.stringify(batch).includes('private-input-only'));assert(!JSON.stringify(batch).includes('test-secret'));
+ assert.equal(calls,2);assert.equal(batch.romance.birthday,'birthday');assert.equal(batch.policyVersion,6);assert(!JSON.stringify(batch).includes('private-input-only'));assert(!JSON.stringify(batch).includes('test-secret'));
 });
 test('Durable pool coalesces simultaneous requests, observes 90-minute gate and never accepts duplicate regeneration',async()=>{
  const RealDate=Date,oldFetch=globalThis.fetch;let now=Date.parse('2026-12-12T04:00:00Z'),generationCalls=0,weatherCalls=0;
@@ -66,7 +67,7 @@ test('Durable pool coalesces simultaneous requests, observes 90-minute gate and 
   now+=90*60000;const pending=await(await pool.fetch()).json();assert.equal(generationCalls,5);assert.equal(pending.batch.generatedAt,batch.generatedAt);assert.equal(pending.error,'generation_pending');
   await pool.fetch();assert.equal(generationCalls,5,'failure cooldown prevents repeated billed requests');
   assert.equal([...data.keys()].filter(k=>k.startsWith('history:')).length,1);
-  now+=11*60000;data.set('attempt',{at:now-11*60000,date:'2026-12-12',count:16});await pool.fetch();assert.equal(generationCalls,5,'daily cap cannot be bypassed with query parameters');
+  now+=11*60000;data.set('attempt',{at:now-11*60000,date:'2026-12-12',count:24});await pool.fetch();assert.equal(generationCalls,5,'daily cap cannot be bypassed with query parameters');
  }finally{globalThis.Date=RealDate;globalThis.fetch=oldFetch}
 });
 test('Worker only exposes fixed copy route; health reports presence without leaking secrets',async()=>{
@@ -82,7 +83,7 @@ test('Full page letter selection never falls back to manual copy after exhaustin
  function run(){
   const elements={};const element=()=>({children:[],style:{},classList:{toggle(){}},append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},addEventListener(){},textContent:''});
   const c={Date:class extends Date{constructor(...args){super(...(args.length?args:[day+'T04:00:00Z']))}},Intl,Math,Object,Array,Set,Number,localStorage:store,requestAnimationFrame(){},ResizeObserver:class{observe(){}},document:{getElementById:id=>elements[id]??=(element()),createElement:element,createTextNode:text=>({textContent:text}),querySelector:element},addEventListener(){},dailyCopy:{titleLines:[],bodyPairs:[],personal:[],codeBits:[],thoughts:[]}};
-  c.window=c;c.aiCopy={policyVersion:5,generatedFor:day,validUntil:day,dayType:'weekend',generatedAt:day+'T04:00:00Z',notes:fixture.notes};
+  c.window=c;c.aiCopy={policyVersion:6,slotKey:timeContext(new Date(day+'T04:00:00Z')).slotKey,expiresAt:new Date(timeContext(new Date(day+'T04:00:00Z')).endAt).toISOString(),generatedFor:day,validUntil:day,dayType:'weekend',generatedAt:day+'T04:00:00Z',notes:fixture.notes};
   vm.createContext(c);for(const source of files)vm.runInContext(source,c);
   return {c,elements};
  }
@@ -93,9 +94,9 @@ test('Full page letter selection never falls back to manual copy after exhaustin
 });
 test('Browser supply prefetches on demand, pauses while hidden and checks again at a new Shanghai date',async()=>{
  let now=Date.parse('2026-12-12T04:00:00Z'),calls=0,timer;const events={},pageEvents={},store=memory();let hidden=false;
- const batch=()=>({policyVersion:5,generatedFor:new Date(now+8*3600000).toISOString().slice(0,10),validUntil:new Date(now+8*3600000).toISOString().slice(0,10),dayType:'weekend',generatedAt:new Date(now).toISOString(),notes:notesFixture().notes});
+ const batch=()=>({policyVersion:6,generatedFor:new Date(now+8*3600000).toISOString().slice(0,10),validUntil:new Date(now+8*3600000).toISOString().slice(0,10),dayType:'weekend',generatedAt:new Date(now).toISOString(),notes:notesFixture().notes});
  const calendar=()=>({date:new Date(now+8*3600000).toISOString().slice(0,10)});
- const c={Date:{now:()=>now,parse:Date.parse},JSON,Array,Number,Math,AbortSignal,Event,localStorage:store,makeCopy(){},setTimeout(fn,ms){timer={fn,ms};return 1},clearTimeout(){timer=null},document:{get hidden(){return hidden},addEventListener:(e,fn)=>events[e]=fn,dispatchEvent(){}},window:{copyConfig:{endpoint:'https://example.test/copy'},CopyContext:{calendar,usableBatch:b=>b?.policyVersion===5&&b.generatedFor===calendar().date},copyTitleParts:()=>({}),addEventListener:(e,fn)=>pageEvents[e]=fn},fetch:async()=>{calls++;return{ok:true,json:async()=>({batch:batch(),nextCheckAt:now+90*60000})}}};
+ const c={Date:{now:()=>now,parse:Date.parse},JSON,Array,Number,Math,AbortSignal,Event,localStorage:store,makeCopy(){},setTimeout(fn,ms){timer={fn,ms};return 1},clearTimeout(){timer=null},document:{get hidden(){return hidden},addEventListener:(e,fn)=>events[e]=fn,dispatchEvent(){}},window:{copyConfig:{endpoint:'https://example.test/copy'},CopyContext:{calendar,timeContext:()=>timeContext(new Date(now)),usableBatch:b=>b?.policyVersion===6&&b.generatedFor===calendar().date},copyTitleParts:()=>({}),addEventListener:(e,fn)=>pageEvents[e]=fn},fetch:async()=>{calls++;return{ok:true,json:async()=>({batch:batch(),nextCheckAt:now+90*60000})}}};
  vm.runInNewContext(await readFile(new URL('../assets/js/copy-supply.js',import.meta.url),'utf8'),c);
  const flush=()=>new Promise(resolve=>setImmediate(resolve));await flush();assert.equal(calls,1);assert.equal(c.window.CopySupply.batches().length,1);assert.equal(timer.ms,90*60000);
  await c.window.CopySupply.request();assert.equal(calls,1,'manual clicks cannot force generation');
@@ -106,11 +107,11 @@ test('Browser supply prefetches on demand, pauses while hidden and checks again 
 });
 test('Cached AI replaces initial fallback immediately without waiting for the network or interrupting an AI letter',async()=>{
  const source=await readFile(new URL('../assets/js/copy-supply.js',import.meta.url),'utf8');
- const now=Date.parse('2026-12-12T04:00:00Z'),batch={policyVersion:5,generatedFor:'2026-12-12',validUntil:'2026-12-12',dayType:'weekend',generatedAt:new Date(now).toISOString(),notes:notesFixture().notes};
+ const now=Date.parse('2026-12-12T04:00:00Z'),batch={policyVersion:6,generatedFor:'2026-12-12',validUntil:'2026-12-12',dayType:'weekend',generatedAt:new Date(now).toISOString(),notes:notesFixture().notes};
  const store=memory();store.setItem('bw-copy-pool-v1',JSON.stringify([batch]));
  for(const alreadyAI of [false,true]){
   let changes=0,finish;
-  const c={Date:{now:()=>now,parse:Date.parse},JSON,Array,Number,Math,AbortSignal,Event,localStorage:store,setTimeout(){return 1},clearTimeout(){},document:{hidden:false,addEventListener(){},dispatchEvent(){}},window:{currentCopyIsAI:alreadyAI,copyConfig:{endpoint:'https://example.test/copy'},CopyContext:{calendar:()=>({date:'2026-12-12'}),usableBatch:b=>b?.policyVersion===5&&b.generatedFor==='2026-12-12'},copyTitleParts:()=>({}),addEventListener(){}},makeCopy(){changes++;c.window.currentCopyIsAI=true;c.window.copyExhausted=false},fetch:()=>new Promise(resolve=>finish=resolve)};
+  const c={Date:{now:()=>now,parse:Date.parse},JSON,Array,Number,Math,AbortSignal,Event,localStorage:store,setTimeout(){return 1},clearTimeout(){},document:{hidden:false,addEventListener(){},dispatchEvent(){}},window:{currentCopyIsAI:alreadyAI,copyConfig:{endpoint:'https://example.test/copy'},CopyContext:{timeContext:()=>timeContext(new Date(now)),calendar:()=>({date:'2026-12-12'}),usableBatch:b=>b?.policyVersion===6&&b.generatedFor==='2026-12-12'},copyTitleParts:()=>({}),addEventListener(){}},makeCopy(){changes++;c.window.currentCopyIsAI=true;c.window.copyExhausted=false},fetch:()=>new Promise(resolve=>finish=resolve)};
   vm.runInNewContext(source,c);assert.equal(changes,alreadyAI?0:1);
   finish({ok:true,json:async()=>({batch,nextCheckAt:now+90*60000})});await new Promise(resolve=>setImmediate(resolve));
   assert.equal(changes,alreadyAI?0:1,'same cached batch never replays the letter after the response');
