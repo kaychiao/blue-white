@@ -63,10 +63,10 @@ test('Durable pool coalesces simultaneous requests, observes 90-minute gate and 
   const responses=await Promise.all([pool.fetch(),pool.fetch(),pool.fetch()]);const batch=(await responses[0].json()).batch;
   assert.equal(generationCalls,2);assert.equal(weatherCalls,1);assert.equal(batch.notes.length,12);
   await pool.fetch();assert.equal(generationCalls,2);
-  now+=90*60000;const pending=await(await pool.fetch()).json();assert.equal(generationCalls,4);assert.equal(pending.batch.generatedAt,batch.generatedAt);assert.equal(pending.error,'generation_pending');
-  await pool.fetch();assert.equal(generationCalls,4,'failure cooldown prevents repeated billed requests');
+  now+=90*60000;const pending=await(await pool.fetch()).json();assert.equal(generationCalls,5);assert.equal(pending.batch.generatedAt,batch.generatedAt);assert.equal(pending.error,'generation_pending');
+  await pool.fetch();assert.equal(generationCalls,5,'failure cooldown prevents repeated billed requests');
   assert.equal([...data.keys()].filter(k=>k.startsWith('history:')).length,1);
-  now+=11*60000;data.set('attempt',{at:now-11*60000,date:'2026-12-12',count:16});await pool.fetch();assert.equal(generationCalls,4,'daily cap cannot be bypassed with query parameters');
+  now+=11*60000;data.set('attempt',{at:now-11*60000,date:'2026-12-12',count:16});await pool.fetch();assert.equal(generationCalls,5,'daily cap cannot be bypassed with query parameters');
  }finally{globalThis.Date=RealDate;globalThis.fetch=oldFetch}
 });
 test('Worker only exposes fixed copy route; health reports presence without leaking secrets',async()=>{

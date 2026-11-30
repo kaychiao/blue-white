@@ -73,6 +73,6 @@ npx wrangler deploy --config cloudflare/wrangler.jsonc --dry-run --outdir /tmp/b
 npx wrangler deploy --config cloudflare/wrangler.jsonc
 ```
 
-检查 `/copy/health` 的配置是否齐全，再打开 `/copy` 验证真实生成。第一次生成包含两次模型请求，可能需要数分钟；页面已有内容会继续展示。失败后10分钟冷却、每天最多16次生成尝试，参数不能绕过这个限制。设置无效时只返回通用错误，不回传配置或模型原始响应。
+检查 `/copy/health` 的配置是否齐全，再打开 `/copy` 验证真实生成。第一次生成包含初稿和审校，必要时再定点修复一次，可能需要数分钟；页面已有内容会继续展示。失败后10分钟冷却（生成策略修复版本允许补测一次）、每天最多16次生成尝试，参数不能绕过这个限制。设置无效时只返回通用错误，不回传配置或模型原始响应。
 
 SQLite Durable Objects可用于Workers Free，但额度与Google API额度分别计算，参见[Cloudflare官方计费说明](https://developers.cloudflare.com/durable-objects/platform/pricing/)。完整生成规则、生日日期、月相精度与去重边界见[AI短笺配置](../docs/AI-SETUP.md)。

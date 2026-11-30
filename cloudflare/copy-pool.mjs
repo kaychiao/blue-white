@@ -1,8 +1,9 @@
 import {createBatch} from '../lib/copy/service.mjs';
 import {calendar,usableBatch} from '../lib/copy/context.mjs';
 import {recentHistory} from '../lib/copy/novelty.mjs';
+import {generationFailure} from '../lib/copy/generation.mjs';
 import style from '../lib/copy/style.mjs';
-const interval=90*60000,cooldown=10*60000;
+const interval=90*60000,cooldown=10*60000,generationRevision=2;
 export class CopyPool {
  constructor(state,env){this.state=state;this.env=env;this.inFlight=null;}
  async fetch(){
@@ -16,11 +17,11 @@ export class CopyPool {
   const latest=await store.get('latest');
   if(usableBatch(latest,new Date(now))&&now-Date.parse(latest.generatedAt)<interval)return {batch:latest,nextCheckAt:Date.parse(latest.generatedAt)+interval};
   const attempt=await store.get('attempt');
-  if(attempt&&now-attempt.at<cooldown)return {batch:usableBatch(latest,new Date(now))?latest:null,nextCheckAt:attempt.at+cooldown};
+  if(attempt?.revision===generationRevision&&now-attempt.at<cooldown)return {batch:usableBatch(latest,new Date(now))?latest:null,nextCheckAt:attempt.at+cooldown,...(attempt.lastError?{error:'generation_pending',reason:attempt.lastError}:{})};
   const count=attempt?.date===day.date?attempt.count:0;
   // Public endpoint is not an unrestricted AI proxy; no client prompts, force flags or cron.
   if(count>=16)return {batch:usableBatch(latest,new Date(now))?latest:null,nextCheckAt:Date.parse(day.date+'T23:59:59+08:00')+1000};
-  await store.put('attempt',{at:now,date:day.date,count:count+1});
+  await store.put('attempt',{at:now,date:day.date,count:count+1,revision:generationRevision});
   const records=await store.list({prefix:'history:'});
   const history=recentHistory([...records.values()],now);
   for(const [key,value]of records)if(!history.includes(value))await store.delete(key);
@@ -32,6 +33,6 @@ export class CopyPool {
    // Every successful batch is a separate small value, keeping a seven-day history durable.
    await store.put({latest:batch,['history:'+batch.generatedAt]:{generatedAt:batch.generatedAt,notes:batch.notes},outings:{date:day.date,outings:batch.outings}});
    return {batch,nextCheckAt:now+interval};
-  }catch{return {batch:usableBatch(latest,new Date(now))?latest:null,nextCheckAt:now+cooldown,error:'generation_pending'}}
+  }catch(error){const reason=generationFailure(error);await store.put('attempt',{at:now,date:day.date,count:count+1,revision:generationRevision,lastError:reason});return {batch:usableBatch(latest,new Date(now))?latest:null,nextCheckAt:now+cooldown,error:'generation_pending',reason}}
  }
 }
