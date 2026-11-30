@@ -11,6 +11,10 @@
  try{const cached=JSON.parse(localStorage.getItem(storageKey)||'[]');if(Array.isArray(cached))for(const b of cached)add(b)}catch{}
  add(window.aiCopy);
  window.CopySupply={batches:()=>pool.filter(b=>window.CopyContext.usableBatch(b)),request:()=>check(true)};
+ function adoptAvailableCopy(){
+  if(document.hidden||(!window.copyExhausted&&window.currentCopyIsAI)||!pool.some(b=>window.CopyContext.usableBatch(b)))return;
+  makeCopy();if(!window.copyExhausted)document.dispatchEvent(new Event('copychanged'));
+ }
  function schedule(){
   clearTimeout(timer);if(!document.hidden)timer=setTimeout(()=>check(),Math.max(1000,Math.min(nextCheckAt,Date.parse(window.CopyContext.calendar().date+'T23:59:59+08:00')+2000)-Date.now()));
  }
@@ -26,11 +30,12 @@
    nextCheckAt=Number.isFinite(supplied)?Math.max(Date.now()+60000,Math.min(supplied,Date.now()+90*60000)):Date.now()+10*60000;
   }catch{nextCheckAt=Date.now()+10*60000}
   finally{inFlight=false;schedule()}
-  // Prefetch never interrupts a readable note; switch now only when the pool was exhausted.
-  if(added&&window.copyExhausted&&!document.hidden){makeCopy();document.dispatchEvent(new Event('copychanged'));}
+  // Replace the initial fallback when AI arrives; preserve an AI letter already being read.
+  if(added)adoptAvailableCopy();
  }
  document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden){if(window.copyExhausted)makeCopy();check()}});
  window.addEventListener('pagehide',()=>clearTimeout(timer));
  window.addEventListener('pageshow',event=>{if(event.persisted)check()});
+ adoptAvailableCopy();
  check();
 })();

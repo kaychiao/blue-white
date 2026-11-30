@@ -12,7 +12,7 @@ function showNote(note,batch){
  window.renderOutings?.(batch);
  const birthdayLabels={anticipation:'A WISH BEFORE YOUR DAY',birthday:'HAPPY BIRTHDAY, FRED',afterglow:'A LITTLE BIRTHDAY GLOW'};
  document.getElementById('edition').textContent=birthdayLabels[batch?.romance?.birthday]||(window.Holiday?.active.id!=='daily'&&window.Holiday?.active.label?'FOR FRED · '+window.Holiday.active.label:'A NOTE IN THE BLUE');
- window.currentLetter=true;
+ window.currentLetter=true;window.currentCopyIsAI=Boolean(batch);
  try{copyStorage?.setItem('bw-last-letter-v1',JSON.stringify({date:window.CopyContext.calendar().date,note,batch:batch?{...batch,notes:undefined}:null}))}catch{}
  window.copyExhausted=false;document.getElementById('shuffle').textContent='换一段心情 ↗';requestAnimationFrame(fitTitle);return true;
 }

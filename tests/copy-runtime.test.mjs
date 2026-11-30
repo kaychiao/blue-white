@@ -104,3 +104,15 @@ test('Browser supply prefetches on demand, pauses while hidden and checks again 
  now=Date.parse('2026-12-12T16:00:02Z');await timer.fn();await flush();assert.equal(calls,4,'new date bypasses yesterday’s check interval');
  pageEvents.pagehide();assert.equal(timer,null);
 });
+test('Cached AI replaces initial fallback immediately without waiting for the network or interrupting an AI letter',async()=>{
+ const source=await readFile(new URL('../assets/js/copy-supply.js',import.meta.url),'utf8');
+ const now=Date.parse('2026-12-12T04:00:00Z'),batch={policyVersion:5,generatedFor:'2026-12-12',validUntil:'2026-12-12',dayType:'weekend',generatedAt:new Date(now).toISOString(),notes:notesFixture().notes};
+ const store=memory();store.setItem('bw-copy-pool-v1',JSON.stringify([batch]));
+ for(const alreadyAI of [false,true]){
+  let changes=0,finish;
+  const c={Date:{now:()=>now,parse:Date.parse},JSON,Array,Number,Math,AbortSignal,Event,localStorage:store,setTimeout(){return 1},clearTimeout(){},document:{hidden:false,addEventListener(){},dispatchEvent(){}},window:{currentCopyIsAI:alreadyAI,copyConfig:{endpoint:'https://example.test/copy'},CopyContext:{calendar:()=>({date:'2026-12-12'}),usableBatch:b=>b?.policyVersion===5&&b.generatedFor==='2026-12-12'},copyTitleParts:()=>({}),addEventListener(){}},makeCopy(){changes++;c.window.currentCopyIsAI=true;c.window.copyExhausted=false},fetch:()=>new Promise(resolve=>finish=resolve)};
+  vm.runInNewContext(source,c);assert.equal(changes,alreadyAI?0:1);
+  finish({ok:true,json:async()=>({batch,nextCheckAt:now+90*60000})});await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(changes,alreadyAI?0:1,'same cached batch never replays the letter after the response');
+ }
+});
