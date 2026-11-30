@@ -16,7 +16,7 @@
 .longing.is-secret .longing-percent{display:none}
 .longing.is-secret .longing-heart{animation:secretHeartbeat 900ms ease-in-out 2}
 .heartbeat-strip{flex:0 0 calc(100% - 34px);min-width:0;margin:10px 0 0 34px;color:var(--sky-accent,#286cb6)}
-.heartbeat-wave{display:block;width:100%;max-width:320px;height:36px;overflow:hidden}
+.heartbeat-wave{display:block;width:100%;max-width:320px;height:44px;overflow:hidden}
 .heartbeat-caption{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline;max-width:320px;margin-top:5px;color:var(--sky-muted,#466c94);font-size:11px;line-height:1.6;letter-spacing:.01em}
 .heartbeat-source{font-size:10px;white-space:nowrap}
 @container(max-width:420px){.longing-note{flex-basis:100%;margin-inline-start:34px}}
