@@ -56,3 +56,9 @@ test('Long-press secret and scene switching cooperate without changing the selec
  const end=[...timers.values()].find(t=>t.ms===8200);assert(end);end.fn();assert.equal(elements.orbitLabel.textContent,'Binary Stars');
  for(const fn of handlers['artwork-pointerdown'])fn({clientX:20,clientY:20,button:0});for(const fn of handlers['artwork-pointerup'])fn({});for(const fn of handlers['artwork-click'])fn({detail:1});assert.notEqual(elements.artwork.attributes['aria-label'],before);
 });
+
+test('A repaint timestamp slightly before a manual redraw cannot move Lorenz animation backwards',()=>{
+ const {c,window}=environment();let frame;
+ c.matchMedia=()=>({matches:false,addEventListener(){}});c.performance.now=()=>100;c.requestAnimationFrame=fn=>{frame=fn;return 1};
+ vm.runInContext(fs.readFileSync('assets/js/scenes.js','utf8'),c);window.MathScenes.choose('lorenz');assert.doesNotThrow(()=>frame(99));assert.doesNotThrow(()=>frame(115));
+});

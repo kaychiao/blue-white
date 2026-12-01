@@ -23,3 +23,5 @@
 @media(prefers-contrast:more){.message-editor,.message-dialog{border-color:currentColor}.message-entry-note,.message-status{color:var(--sky-ink,var(--ink))}}
 
 .message-back{appearance:none;min-height:44px;margin-top:8px;padding:8px 0;border:0;background:transparent;color:var(--action);font-size:12px;cursor:pointer}
+
+.message-notice{position:fixed;z-index:10;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 40px);padding:14px 22px;border:1px solid var(--rule);border-radius:18px;background:var(--sky-surface,var(--paper));color:var(--sky-ink,var(--ink));box-shadow:0 8px 32px #14253e1a;font-family:var(--font-body);font-size:14px;line-height:1.7;text-align:center;pointer-events:none}.message-notice[hidden]{display:none}

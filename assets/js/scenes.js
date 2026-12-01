@@ -55,7 +55,7 @@
  function frame(now=0){
   const rect=canvas.getBoundingClientRect(),w=rect.width,h=rect.height,dpr=Math.min(devicePixelRatio||1,2);
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  if(!motion.matches&&last)t+=Math.min(.05,(now-last)/1000);last=now;
+  if(!motion.matches&&last)t+=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   const pal=palette();for(const [x,y,r,phase]of stars){ctx.globalAlpha=.2+Math.sin(t*.5+phase)*.12;ctx.fillStyle=pal[0];ctx.beginPath();ctx.arc(x*w,y*h,r,0,TAU);ctx.fill()}ctx.globalAlpha=1;
   const glow=ctx.createRadialGradient(w/2,h/2,5,w/2,h/2,Math.min(w,h)*.45);glow.addColorStop(0,window.TimeTheme?.current.bloom||'rgba(133,186,233,.17)');glow.addColorStop(1,'rgba(133,186,233,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);draw(w,h);
   // Seasonal decoration is local to the artwork; never covers the letter.
