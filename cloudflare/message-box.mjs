@@ -1,3 +1,4 @@
+import {githubSettingsAuthorized} from './github-identity.mjs';
 // Private, one-recipient letters. No AI processing and no arbitrary WeChat targets.
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -18,6 +19,11 @@ export async function authorized(request,secret){
  const digest=async x=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)));
  const [a,b]=await Promise.all([digest(token),digest(secret)]);let diff=0;for(let i=0;i<a.length;i++)diff|=a[i]^b[i];return diff===0;
 }
+async function senderSession(secret,day=Math.floor(Date.now()/86400000)){
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const signature=new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('sender-session:'+day)));
+ return btoa(String.fromCharCode(...signature)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
 async function limitedJson(request){
  if(!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json'))throw Error('content_type');
  if(Number(request.headers.get('Content-Length'))>8192)throw Error('body_too_large');
@@ -31,9 +37,25 @@ export async function messageRoute(request,env){
  const path=new URL(request.url).pathname;
  if(path==='/messages/health'&&request.method==='GET')return json({configured:messagesConfigured(env)});
  if(!messagesConfigured(env))return json({error:'messages_unavailable'},503);
+ if(path==='/messages/unlock'&&request.method==='POST'){
+  let data;try{data=await limitedJson(request)}catch{return json({error:'invalid_body'},400)}
+  if(typeof data.passphrase!=='string'||data.passphrase.length>128)return json({error:'invalid_passphrase'},400);
+  const ip=request.headers.get('CF-Connecting-IP')||'unknown';
+  const client=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ip)))).map(x=>x.toString(16).padStart(2,'0')).join('');
+  return env.MESSAGE_BOX.get(env.MESSAGE_BOX.idFromName('private-fred-letters-v1')).fetch(new Request('https://messages.internal/unlock',{method:'POST',body:JSON.stringify({passphrase:data.passphrase,client})}));
+ }
+ if(path==='/messages/settings'&&request.method==='POST'){
+  if(!await githubSettingsAuthorized(request))return json({error:'unauthorized'},401);
+  let data;try{data=await limitedJson(request)}catch{return json({error:'invalid_body'},400)}
+  if(typeof data.passphrase!=='string'||!data.passphrase.trim()||data.passphrase.length>128||/[\r\n\u0000]/.test(data.passphrase))return json({error:'invalid_passphrase'},400);
+  return env.MESSAGE_BOX.get(env.MESSAGE_BOX.idFromName('private-fred-letters-v1')).fetch(new Request('https://messages.internal/settings',{method:'POST',body:JSON.stringify({passphrase:data.passphrase})}));
+ }
  const admin=path==='/messages/admin'||path.startsWith('/messages/admin/');
- if(!await authorized(request,admin?channelConfig(env).adminKey:env.FRED_MESSAGE_INVITE))return json({error:'invitation_required'},401);
+ let permitted=await authorized(request,admin?channelConfig(env).adminKey:env.FRED_MESSAGE_INVITE);
+ if(!admin&&!permitted){const response=await env.MESSAGE_BOX.get(env.MESSAGE_BOX.idFromName('private-fred-letters-v1')).fetch(new Request('https://messages.internal/verify',{headers:request.headers}));permitted=(await response.json()).authorized===true}
+ if(!permitted)return json({error:'invitation_required'},401);
  const box=env.MESSAGE_BOX.get(env.MESSAGE_BOX.idFromName('private-fred-letters-v1'));
+ if(!admin&&path==='/messages/access'&&request.method==='GET')return json({authorized:true});
  if(admin){
   if(request.method==='GET'&&(path==='/messages/admin'||path==='/messages/admin/letters')){
    const q=new URL(request.url).searchParams.get('before')||'';
@@ -62,6 +84,9 @@ export class MessageBox{
  constructor(state,env){this.state=state;this.env=env;this.delivery=null;this.poll=null}
  async fetch(request){
   const path=new URL(request.url).pathname;
+  if(path==='/settings'){const {passphrase}=await request.json();const verifier=await this.passphraseDigest(passphrase);await this.state.storage.put('passphrase-setting',{verifier,updatedAt:Date.now()});return json({updated:true})}
+  if(path==='/verify'){const setting=await this.passphraseSetting(),day=Math.floor(Date.now()/86400000);if(!setting)return json({authorized:false});const secret=this.env.FRED_MESSAGE_INVITE+setting.verifier;return json({authorized:await authorized(request,await senderSession(secret,day))||await authorized(request,await senderSession(secret,day-1))})}
+  if(path==='/unlock')return this.unlock(await request.json());
   if(path==='/submit')return this.submit(await request.json());
   if(path.startsWith('/status/')){const row=await this.state.storage.get('message:'+path.split('/').pop());return row?json({id:row.id,status:row.status,acceptedAt:row.createdAt,submittedAt:row.lastSubmittedAt||null}):json({error:'not_found'},404)}
   if(path==='/admin'){
@@ -99,6 +124,24 @@ export class MessageBox{
   }
   if(path==='/tick'){await this.refreshContext();await this.deliver();return json({ok:true})}
   return json({error:'not_found'},404);
+ }
+ async passphraseDigest(value){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(x=>x.toString(16).padStart(2,'0')).join('')}
+ async passphraseSetting(){return await this.state.storage.get('passphrase-setting')||(this.env.FRED_MESSAGE_PASSPHRASE?{verifier:await this.passphraseDigest(this.env.FRED_MESSAGE_PASSPHRASE)}:null)}
+ async unlock({passphrase,client}){
+  const setting=await this.passphraseSetting();if(!setting)return json({error:'unlock_unavailable'},503);
+  const now=Date.now(),window=15*60000;
+  const result=await this.state.storage.transaction(async store=>{
+   for(const [key,value]of await store.list({prefix:'unlock:',limit:32})){if(now-value.start>=window)await store.delete(key)}
+   const key='unlock:'+client,prior=await store.get(key),global=await store.get('unlock-global');
+   const local=prior&&now-prior.start<window?prior:{start:now,count:0};
+   const total=global&&now-global.start<3600000?global:{start:now,count:0};
+   if(local.count>=5||total.count>=100)return {error:'slow_down',code:429};
+   await store.put(key,{...local,count:local.count+1});await store.put('unlock-global',{...total,count:total.count+1});
+   const digest=async value=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
+   const [a,b]=await Promise.all([digest(await this.passphraseDigest(passphrase)),digest(setting.verifier)]);let diff=0;for(let i=0;i<a.length;i++)diff|=a[i]^b[i];
+   return diff?{error:'passphrase_rejected',code:401}:{token:await senderSession(this.env.FRED_MESSAGE_INVITE+setting.verifier)};
+  });
+  return result.error?json({error:result.error},result.code):json(result);
  }
  async submit({id,text,clientSentAt}){
   const now=Date.now(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))).map(x=>x.toString(16).padStart(2,'0')).join('');

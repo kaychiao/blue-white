@@ -17,6 +17,9 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -27,6 +30,10 @@ jobs:
           node-version: '22'
       - name: Verify copy timing and content rules
         run: node --test tests/*.test.* cloudflare/*.test.mjs
+      - name: Sync private message settings
+        env:
+          FRED_MESSAGE_PASSPHRASE: ${{ vars.FRED_MESSAGE_PASSPHRASE }}
+        run: node scripts/sync-message-settings.mjs
       - name: Restore recent weather snapshot
         uses: actions/cache/restore@v4
         with:

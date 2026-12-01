@@ -2,16 +2,16 @@
 
 ## 体验
 
-- 正常页面保留文字、心跳与图形的层级；信封入口位于短笺末尾，展开后才出现表单。
+- 正常页面保留文字、心跳与图形的层级；信封入口位于短笺末尾；桌面使用居中书写面板，手机使用底部面板，避免拉长左栏。
 - 提示语强调可以简单写一句，不承诺即时回复，不用未读提示向 Fred 施压。
-- 手机输入字号 16px，按钮至少 44px，文字、状态和颜色同时传达结果；无需弹窗或额外微信登录。
-- 进入专属邀请链接后，同一浏览器标签页可持续使用。普通公开网址只能看入口，不能冒充 Fred 发信。
+- 手机输入字号 17px，按钮至少 44px，文字、状态和颜色同时传达结果；使用原生 dialog 管理键盘焦点与 Escape 关闭；无需额外微信登录。
+- 进入专属邀请链接后，同一浏览器标签页可持续使用。普通网址也可写好后输入暗号，不需要再发新链接；验证成功后仍需主动点击发送。
 
 ## 服务与 Secrets
 
 继续使用现有 `blue-white-weather` Worker。新增 `MESSAGE_BOX` Durable Object（SQLite 持久化），通过 `v2-private-letters` migration 创建，不改现有 `COPY_POOL`。定时任务每五分钟同步收件人自己的微信会话上下文并检查待发队列；正常提交后立即尝试通知，alarm 作为恢复路径。
 
-两个新增加密 Secret：
+私密链接所需加密 Secret：
 
 - `WEIXIN_CHANNEL`：JSON，含官方扫码获得的 `token`、`userId`、`origin`、`version`，已验证的 `contextToken`，收件箱用 `adminKey`、存档用 `archiveKey`。固定只向该 `userId` 发送。支持微信官方 `*.weixin.qq.com` HTTPS origin，不接受客户端指定接收方。
 - `FRED_MESSAGE_INVITE`：32 字节随机数的 base64url 表示，仅用于专属留言入口。
@@ -59,3 +59,13 @@
 测试 `node --test tests/*.test.* cloudflare/*.test.mjs`，构建 `node scripts/build-site.mjs`。构建只允许公开 HTML/assets/data，不发布私密配置或源存档。
 
 这个功能可减少遗漏，但不能保证微信系统通知一定提醒、不会被勿扰过滤或用户一定阅读。请在微信中置顶 ClawBot，重要内容以私密收件箱的未读状态为准。后台定时任务延误、账号失效或网络故障会影响通知速度，但不应影响已经持久接收的原文回溯。
+
+## 原网址中的暗号设置
+
+GitHub 仓库 Settings → Secrets and variables → Actions → Variables 中设置 `FRED_MESSAGE_PASSPHRASE`。不要把实际值提交到 README、配置示例或网页。变量不是加密 Secret，仓库协作者可读取；部署脚本以环境变量接收、运行时掩码，不放入命令字符串或站点产物。更新变量后手动运行一次现有 Pages 工作流即可，不必重新部署 Worker。
+
+Actions build job 开启 `id-token: write`，通过 GitHub OIDC 向 `/messages/settings` 证明身份。Worker 固定核验 GitHub 公钥签名、issuer、audience、仓库和所有者的不可变 ID、main 分支、部署工作流、GitHub 托管 runner、事件与有效期；此权限只能更新暗号，不能读取或发送来信。无需在 GitHub 保存长期同步凭据。服务端持久化 SHA-256 摘要；摘要不向客户端返回。
+
+`POST /messages/unlock` 服务端校验暗号，按哈希后的来源 IP 每 15 分钟最多 5 次，整体每小时 100 次。存储不保留原始 IP 或输入内容。返回 HMAC 短期发送凭证（当前及上一 UTC 日有效），仅保存到当前标签页 sessionStorage；不返回原有长期邀请凭证，不能读取收件箱。更改暗号使旧暗号生成的短期凭证失效，旧邀请链接仍兼容。暗号可被知情者共享，不等于身份认证。
+
+暗号框不提示生日、字符位数或格式；关闭、返回输入及验证失败保留当前页面草稿，验证后不自动发送。草稿没有写入本地持久存储，关闭标签页后可能丢失。`GET /messages/access` 仅验证发送权限，不返回存档。所有暗号和访问请求禁用缓存。

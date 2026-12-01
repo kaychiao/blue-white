@@ -83,3 +83,19 @@ test('Each queued notification measures its own start and request duration, pres
   assert.equal(second.events.find(e=>e.type==='attempt_started').at-first.events.find(e=>e.type==='attempt_started').at,3000);
  }finally{Date.now=oldNow;globalThis.fetch=oldFetch}
 });
+
+test('Passphrase is verified server-side with durable attempt limits and grants sender-only temporary access',async()=>{
+ const {env,storage}=setup();env.FRED_MESSAGE_PASSPHRASE='test-private-phrase';
+ const unlock=(passphrase,ip='192.0.2.1')=>messageRoute(new Request('https://test/messages/unlock',{method:'POST',headers:{'Content-Type':'application/json','CF-Connecting-IP':ip},body:JSON.stringify({passphrase})}),env);
+ assert.equal((await messageRoute(req('/access',{token:'x'.repeat(43)}),env)).status,401);
+ assert.equal((await messageRoute(req('/access'),env)).status,200);
+ for(let i=0;i<5;i++)assert.equal((await unlock('wrong')).status,401);
+ assert.equal((await unlock(env.FRED_MESSAGE_PASSPHRASE)).status,429);
+ const response=await unlock(env.FRED_MESSAGE_PASSPHRASE,'192.0.2.2');assert.equal(response.status,200);
+ const {token}=await response.json();assert.notEqual(token,invite);
+ assert.equal((await messageRoute(req('/access',{token}),env)).status,200);
+ assert.equal((await messageRoute(req('/admin/letters',{token}),env)).status,401);
+ assert(!JSON.stringify([...storage.map]).includes(env.FRED_MESSAGE_PASSPHRASE));
+ assert(!JSON.stringify([...storage.map]).includes('192.0.2.'));
+ const old=Date.now;try{Date.now=()=>old()+3*86400000;assert.equal((await messageRoute(req('/access',{token}),env)).status,401)}finally{Date.now=old}
+});
