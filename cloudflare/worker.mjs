@@ -1,7 +1,13 @@
+import {messageRoute} from './message-box.mjs';
+export {MessageBox} from './message-box.mjs';
 import {hasFredContext} from '../lib/copy/fred-context.mjs';
 export {CopyPool} from './copy-pool.mjs';
 // Fixed Shanghai weather proxy. Credentials stay in Cloudflare Secrets.
 export default {
+  async scheduled(event,env,ctx){
+    if(!env.MESSAGE_BOX)return;
+    ctx.waitUntil(env.MESSAGE_BOX.get(env.MESSAGE_BOX.idFromName('private-fred-letters-v1')).fetch(new Request('https://messages.internal/tick')).catch(()=>{}));
+  },
   async fetch(request, env, ctx) {
     const url=new URL(request.url),origin=request.headers.get('Origin');
     const allowed=(env.ALLOWED_ORIGINS||'https://kaychiao.github.io,http://localhost:8000,http://127.0.0.1:8000').split(',').map(s=>s.trim());
@@ -9,7 +15,10 @@ export default {
     if(origin&&allowed.includes(origin))headers['Access-Control-Allow-Origin']=origin;
     const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
     if(origin&&!allowed.includes(origin))return reply({error:'origin_not_allowed'},403);
-    if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Max-Age':'86400'}});
+    if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'86400'}});
+    if(url.pathname==='/messages'||url.pathname.startsWith('/messages/')){
+      try{const result=await messageRoute(request,env);return new Response(result.body,{status:result.status,headers})}catch{return reply({error:'messages_temporarily_unavailable'},503)}
+    }
     if(request.method!=='GET')return reply({error:'method_not_allowed'},405);
     const host=(env.QWEATHER_API_HOST||'').trim();
     const configured=Boolean(env.QWEATHER_API_KEY&&/^[a-z0-9.-]+\.qweatherapi\.com$/i.test(host));

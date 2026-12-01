@@ -1,0 +1,16 @@
+.message-note{max-width:500px;margin-top:26px;color:var(--sky-muted,var(--muted))}
+.message-note>summary{display:flex;align-items:center;gap:10px;min-height:44px;padding-block:4px;list-style:none;cursor:pointer;touch-action:manipulation;font-size:13px;line-height:1.6}
+.message-note>summary::-webkit-details-marker{display:none}
+.message-envelope{width:19px;height:19px;flex:none;color:var(--action)}
+.message-summary-copy{display:flex;flex-direction:column;gap:2px}.message-summary-copy strong{font-size:13px;font-weight:500;color:var(--sky-ink,var(--ink))}.message-summary-copy small{font-size:11px}
+.message-chevron{margin-left:auto;width:14px;height:14px;transition:transform .2s}.message-note[open] .message-chevron{transform:rotate(180deg)}
+.message-compose{margin-top:16px;padding:20px;border:1px solid var(--rule);border-radius:18px;background:color-mix(in srgb,var(--sky-surface,var(--paper)) 72%,transparent)}
+.message-compose label{display:block;color:var(--sky-ink,var(--ink));font-size:15px;font-weight:500;line-height:1.6}.message-compose p{margin:6px 0 16px;font-size:12px;line-height:1.8}
+.message-compose textarea{display:block;resize:vertical;min-height:126px;width:100%;padding:0;border:0;background:transparent;color:var(--sky-ink,var(--ink));font:inherit;font-size:16px;line-height:1.8;overflow-wrap:anywhere;outline-offset:6px}
+.message-compose textarea::placeholder{color:var(--sky-muted,var(--muted));opacity:.85}
+.message-actions{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-top:16px}.message-count{font-size:11px;font-variant-numeric:tabular-nums}
+.message-send{min-height:44px;border:0;border-radius:24px;padding:10px 20px;color:var(--sky-surface,var(--paper));background:var(--action);cursor:pointer;font-size:13px;font-weight:500}.message-send:disabled{opacity:.5;cursor:default}
+.message-compose .message-status{min-height:1.8em;margin:14px 0 0;font-size:12px;line-height:1.8}.message-compose .message-privacy{margin:12px 0 0;font-size:11px;line-height:1.7}
+.message-compose :is(button,textarea):focus-visible{outline:2px solid var(--action);outline-offset:4px}
+@media(max-width:599px){.message-note{margin-top:22px}.message-compose{padding:18px}.message-summary-copy strong{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.message-chevron{transition:none}}

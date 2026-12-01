@@ -5,10 +5,41 @@
   "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,
-  "durable_objects": {"bindings": [{"name":"COPY_POOL","class_name":"CopyPool"}]},
-  "migrations": [{"tag":"v1-copy-pool","new_sqlite_classes":["CopyPool"]}],
-  "observability": { "enabled": false },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COPY_POOL",
+        "class_name": "CopyPool"
+      },
+      {
+        "name": "MESSAGE_BOX",
+        "class_name": "MessageBox"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1-copy-pool",
+      "new_sqlite_classes": [
+        "CopyPool"
+      ]
+    },
+    {
+      "tag": "v2-private-letters",
+      "new_sqlite_classes": [
+        "MessageBox"
+      ]
+    }
+  ],
+  "observability": {
+    "enabled": false
+  },
   "vars": {
     "ALLOWED_ORIGINS": "https://kaychiao.github.io,http://localhost:8000,http://127.0.0.1:8000"
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
   }
 }
