@@ -26,7 +26,11 @@
       return value;
     }};
   }
-  const model={create,rate};
+  function periodForIndex(value){
+    const index=Number.isFinite(value)?value:85;
+    return 60/Math.max(64,Math.min(92,66+(index-75)*1.2));
+  }
+  const model={create,rate,periodForIndex};
   if(typeof module==='object'&&module.exports)module.exports=model;
   else root.HeartbeatModel=model;
 })(typeof window==='object'?window:globalThis);

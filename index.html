@@ -28,11 +28,12 @@
       <span class="longing-note" id="longingNote" role="status">才刚开始，就已经想起你。</span>
       <div class="heartbeat-strip" aria-label="模拟心跳动画，尚未连接 Apple Watch">
         <svg class="heartbeat-wave" viewBox="0 0 320 44" fill="none" aria-hidden="true" focusable="false">
-          <defs><linearGradient id="heartbeatFade"><stop stop-color="white" stop-opacity="0"/><stop offset=".2" stop-color="white" stop-opacity=".45"/><stop offset="1" stop-color="white"/></linearGradient><mask id="heartbeatTrail"><rect width="320" height="44" fill="url(#heartbeatFade)"/></mask></defs>
-          <path id="heartbeatTrace" mask="url(#heartbeatTrail)" d="M0 22H90L98 20L105 22H128L133 25L138 8L144 29L150 22H172Q181 15 190 22H320" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle id="heartbeatTip" cx="319" cy="28" r="1.5" fill="currentColor"/>
+          <defs><linearGradient id="heartbeatFade"><stop stop-color="white" stop-opacity="0"/><stop offset=".2" stop-color="white" stop-opacity=".45"/><stop offset="1" stop-color="white"/></linearGradient><mask id="heartbeatTrail"><rect width="320" height="44" fill="url(#heartbeatFade)"/></mask><linearGradient id="heartbeatConfessionColor"><stop offset="0" stop-color="currentColor"/><stop offset=".465" stop-color="currentColor"/><stop class="heartbeat-rose" offset=".473"/><stop class="heartbeat-rose" offset=".527"/><stop offset=".535" stop-color="currentColor"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs>
+          <path class="heartbeat-trace" id="heartbeatTrace" mask="url(#heartbeatTrail)" d="M0 22H90L98 20L105 22H128L133 25L138 8L144 29L150 22H172Q181 15 190 22H320" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="heartbeat-confession" pathLength="1" transform="matrix(.888889 0 0 .888889 0 -7.555556)" d="M0 40 L17 40 Q21 37 25 40 L32 40 L35 43 L39 20 L44 46 L49 40 L68 40 Q76 33 84 40 L135 40 C155 40 163 46 180 46 C176 42 166 36 169 30 C172 24 178 26 180 31 C182 26 188 24 191 30 C194 36 184 42 180 46 C197 46 204 40 221 40 L234 40 Q239 37 244 40 L252 40 L255 43 L259 20 L264 46 L269 40 L288 40 Q296 33 304 40 L360 40" stroke="url(#heartbeatConfessionColor)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle class="heartbeat-tip" id="heartbeatTip" cx="319" cy="28" r="1.5" fill="currentColor"/>
         </svg>
-        <div class="heartbeat-caption"><span>A little heartbeat, making its way to you.</span><span class="heartbeat-source">模拟心跳</span></div>
+        <div class="heartbeat-caption"><span id="heartbeatCaption">A little heartbeat, making its way to you.</span><span class="heartbeat-source" title="合成动画，尚未连接 Apple Watch">模拟</span></div>
       </div>
     </div>
     <div class="divider"></div>

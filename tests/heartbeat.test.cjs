@@ -38,3 +38,24 @@ test('Rendering at 30 or 120 fps preserves the same signal; hiding and reduced m
  const peaks=v=>v.filter((x,i)=>i&&i<v.length-1&&x<9&&x<v[i-1]&&x<=v[i+1]).length;
  assert(peaks(slow)>=3);assert.equal(peaks(slow),peaks(fast));
 });
+
+test('Longing values map monotonically to a bounded simulation tempo',()=>{
+ assert(Math.abs(60/model.periodForIndex(80)-72)<1e-9);
+ assert(Math.abs(60/model.periodForIndex(95)-90)<1e-9);
+ assert.equal(60/model.periodForIndex(NaN),78);
+ assert.equal(60/model.periodForIndex(-100),64);
+ assert.equal(60/model.periodForIndex(1000),92);
+ assert(model.periodForIndex(95)<model.periodForIndex(80));
+});
+
+test('The waveform shares the existing secret, including cancellation and reduced motion captions',()=>{
+ let observer,secret=false;const frames=new Map(),attrs={};let next=0;
+ const caption={textContent:''},motion={matches:true,addEventListener(){}};
+ const meter={classList:{contains:()=>secret},style:{getPropertyValue:()=> '85'}};
+ const document={hidden:false,addEventListener(){},getElementById(n){return n==='longing'?meter:n==='heartbeatCaption'?caption:{setAttribute(k,v){(attrs[n]??={})[k]=v}}}};
+ vm.runInNewContext(fs.readFileSync('assets/js/heartbeat.js','utf8'),{window:{HeartbeatModel:model,matchMedia:()=>motion},document,MutationObserver:class{constructor(fn){observer=fn}observe(){}},requestAnimationFrame(fn){frames.set(++next,fn);return next},cancelAnimationFrame(n){frames.delete(n)}});
+ assert.equal(frames.size,0);assert.match(caption.textContent,/A little heartbeat/);
+ secret=true;observer();assert.equal(caption.textContent,'Between beats, still you.');
+ secret=false;observer();assert.match(caption.textContent,/A little heartbeat/);
+ assert(!/NaN|Infinity/.test(attrs.heartbeatTrace.d));
+});

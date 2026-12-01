@@ -22,6 +22,8 @@
     const target=Math.min(99.9,state.value+reunion),dt=Math.max(0,Math.min(1,(now-lastTime)/1000));lastTime=now;
     // Continue the hidden reading during infinity, then gently rejoin its current curve.
     shown+=(target-shown)*(1-Math.exp(-dt/2.2));
+    // Expose the underlying reading even while its label temporarily shows infinity.
+    meter.style.setProperty('--longing-value',shown.toFixed(3));
     if(until&&now>=until)restore();
     valueLabel.textContent=until>now?'∞':shown.toFixed(1);
     if(now-lastBeat>=5000){meter.style.setProperty('--heartbeat',`${(60/(state.bpm+reunion*2)).toFixed(3)}s`);lastBeat=now}
