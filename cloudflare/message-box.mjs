@@ -171,16 +171,17 @@ export class MessageBox{
  }
  async drain(){
   const store=this.state.storage,c=channelConfig(this.env);if(!c)return;
-  const now=Date.now(),rows=await store.list({prefix:'outbox:'});let pending=false,processed=0;
+  const rows=await store.list({prefix:'outbox:'});let processed=0;
   // Outbox entries are separate from the permanent encrypted archive.
   for(const [outbox,id]of rows){
+   const now=Date.now();
    const key='message:'+id,row=await store.get(key);
    if(!row){await store.delete(outbox);continue}
    // A stopped isolate may already have sent. Keep the original and flag for review.
    if(row.status==='sending'){await this.patch(key,{status:'uncertain'},{at:now,type:'uncertain'});await store.delete(outbox);continue}
    if(row.status!=='queued'){await store.delete(outbox);continue}
-   if(processed>=3){pending=true;continue}
-   if(row.nextAttemptAt&&row.nextAttemptAt>now){pending=true;continue}
+   if(processed>=3)continue;
+   if(row.nextAttemptAt&&row.nextAttemptAt>now)continue;
    processed++;
    const context=(await store.get('context'))?.token||c.contextToken;
    const sending=await store.transaction(async tx=>{const current=await tx.get(key);if(current.status!=='queued')return null;const value={...current,status:'sending',attempts:current.attempts+1,autoAttempts:(current.autoAttempts||0)+1,events:[...current.events,{at:now,type:'attempt_started'}]};await tx.put(key,value);return value});
@@ -194,7 +195,7 @@ export class MessageBox{
    }catch(e){
     const ended=Date.now(),rejected=/^(provider_rejected|http_(400|401|403|404|409|422|429))$/.test(e.message);
     const event={at:ended,type:rejected?'notification_rejected':'notification_uncertain',reason:e.message,requestMs:ended-now};
-    if(rejected&&sending.autoAttempts<5){const wait=[60000,300000,900000,3600000][sending.autoAttempts-1];await this.patch(key,{status:'queued',nextAttemptAt:ended+wait},event);pending=true}
+    if(rejected&&sending.autoAttempts<5){const wait=[60000,300000,900000,3600000][sending.autoAttempts-1];await this.patch(key,{status:'queued',nextAttemptAt:ended+wait},event)}
     else{await this.patch(key,{status:rejected?'needs_attention':'uncertain'},event);await store.delete(outbox)}
     await store.put('connection',{state:'needs_attention',checkedAt:Date.now(),reason:e.message});
    }

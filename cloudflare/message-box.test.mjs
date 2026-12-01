@@ -67,3 +67,19 @@ test('Marking read while a send is in flight cannot be overwritten by its comple
  globalThis.fetch=()=>{started();return new Promise(r=>{resolve=r})};
  try{const delivery=box.deliver();await ready;await messageRoute(req('/admin/read',{token:admin,method:'POST',body:{id,operationId:operation}}),env);resolve(Response.json({ret:0}));await delivery;const row=await storage.get('message:'+id);assert(row.readAt);assert(row.events.some(e=>e.type==='read'));assert.equal((await storage.get('counts')).unread,0)}finally{globalThis.fetch=old}
 });
+
+test('Each queued notification measures its own start and request duration, preserving original receipt times',async()=>{
+ const {env,storage,box}=setup(),oldNow=Date.now,oldFetch=globalThis.fetch;let time=oldNow(),calls=0;
+ Date.now=()=>time;
+ try{
+  await submit(env,'First letter',id);time+=31000;await submit(env,'Second letter',id2);
+  const firstReceived=(await storage.get('message:'+id)).createdAt,secondReceived=(await storage.get('message:'+id2)).createdAt;
+  globalThis.fetch=async()=>{time+=++calls===1?3000:1000;return Response.json({ret:0})};
+  await box.deliver();
+  const first=await storage.get('message:'+id),second=await storage.get('message:'+id2);
+  const a=first.events.find(e=>e.type==='notification_submitted'),b=second.events.find(e=>e.type==='notification_submitted');
+  assert.equal(first.createdAt,firstReceived);assert.equal(second.createdAt,secondReceived);
+  assert.equal(a.requestMs,3000);assert.equal(b.requestMs,1000);assert.equal(b.queueMs,3000);
+  assert.equal(second.events.find(e=>e.type==='attempt_started').at-first.events.find(e=>e.type==='attempt_started').at,3000);
+ }finally{Date.now=oldNow;globalThis.fetch=oldFetch}
+});
